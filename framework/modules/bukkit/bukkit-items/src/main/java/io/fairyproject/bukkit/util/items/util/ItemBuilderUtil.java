@@ -41,6 +41,8 @@ public class ItemBuilderUtil {
     private static Field GAME_PROFILE_FIELD;
     private static MethodWrapper<?> GET_PROFILE_ENTITY_HUMAN_METHOD;
 
+    private static final boolean BUNGEE_SERIALIZER_AVAILABLE = isBungeeSerializerAvailable();
+
     private static final BiConsumer<SkullMeta, Player> SET_SKULL_WITH_PLAYER = FilterUnit.<BiConsumer<SkullMeta, Player>>create()
             // modern 1.12+
             .add(FilterUnit.Item.<BiConsumer<SkullMeta, Player>>create((skullMeta, player) -> skullMeta.setOwningPlayer(player))
@@ -79,7 +81,8 @@ public class ItemBuilderUtil {
                         @NotNull BaseComponent[] baseComponents = serializer.serialize(component);
                         itemMeta.setDisplayNameComponent(baseComponents);
                     })
-                    .predicate(FilterUnit.test(t -> ItemMeta.class.getDeclaredMethod("setDisplayNameComponent", BaseComponent[].class), NoSuchMethodException.class)))
+                    .predicate(FilterUnit.test(t -> ItemMeta.class.getDeclaredMethod("setDisplayNameComponent", BaseComponent[].class), NoSuchMethodException.class))
+                    .predicate(t -> BUNGEE_SERIALIZER_AVAILABLE))
             // legacy
             .add((itemMeta, locale, component) -> itemMeta.setDisplayName(MCAdventure.asLegacyString(component, locale)))
             .find()
@@ -95,7 +98,8 @@ public class ItemBuilderUtil {
                 return loreComponents.stream()
                         .map(serializer::deserialize)
                         .collect(Collectors.toCollection(ArrayList::new));
-            }).predicate(FilterUnit.test(t -> ItemMeta.class.getDeclaredMethod("getLoreComponents"), NoSuchMethodException.class)))
+            }).predicate(FilterUnit.test(t -> ItemMeta.class.getDeclaredMethod("getLoreComponents"), NoSuchMethodException.class))
+                    .predicate(t -> BUNGEE_SERIALIZER_AVAILABLE))
             .add(itemMeta -> {
                 List<String> lore = itemMeta.getLore();
                 if (lore == null)
@@ -118,7 +122,8 @@ public class ItemBuilderUtil {
                                 .collect(Collectors.toList());
                         itemMeta.setLoreComponents(baseComponents);
                     })
-                    .predicate(FilterUnit.test(t -> ItemMeta.class.getDeclaredMethod("setLoreComponents", List.class), NoSuchMethodException.class)))
+                    .predicate(FilterUnit.test(t -> ItemMeta.class.getDeclaredMethod("setLoreComponents", List.class), NoSuchMethodException.class))
+                    .predicate(t -> BUNGEE_SERIALIZER_AVAILABLE))
             // legacy
             .add((itemMeta, locale, components) -> itemMeta.setLore(components.stream()
                     .map(component -> MCAdventure.asItemString(component, locale)) // how to handle locale?
@@ -140,6 +145,15 @@ public class ItemBuilderUtil {
 
     public static void setLore(ItemMeta itemMeta, Locale locale, Iterable<Component> components) {
         SET_LORE.accept(itemMeta, locale, ImmutableList.copyOf(components));
+    }
+
+    private static boolean isBungeeSerializerAvailable() {
+        try {
+            BungeeComponentSerializer.get();
+            return true;
+        } catch (Throwable throwable) {
+            return false;
+        }
     }
 
     private interface TriConsumer<T, U, V> {
